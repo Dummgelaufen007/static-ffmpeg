@@ -514,14 +514,14 @@ RUN \
 # bump: libgme /LIBGME_VERSION=([\d.]+)/ https://github.com/libgme/game-music-emu.git|*
 # bump: libgme after ./hashupdate Dockerfile LIBGME $LATEST
 # bump: libgme link "Source diff $CURRENT..$LATEST" https://github.com/libgme/game-music-emu/compare/$CURRENT..$LATEST
-ARG LIBGME_VERSION=0.6.5
-ARG LIBGME_URL="https://github.com/libgme/game-music-emu/releases/download/$LIBGME_VERSION/libgme-$LIBGME_VERSION-src.tar.gz"
+ARG LIBGME_VERSION=0.6.6
+ARG LIBGME_URL="https://github.com/libgme/game-music-emu/archive/refs/tags/$LIBGME_VERSION.tar.gz"
 ARG LIBGME_FILE="libgme.$LIBGME_VERSION.tar.gz"
-ARG LIBGME_SHA256=a133f19278222136ba0d8c27b64a07987ba05fec9d2e6d293ccd8cabdd97ddbb
+ARG LIBGME_SHA256=26cc300d0259b694fa228502a51e5cda9c9897d6a82389fb93ce7a261511708d
 RUN \
   curl -o $LIBGME_FILE $CURL_OPTS "$LIBGME_URL" && \
   echo "$LIBGME_SHA256  $LIBGME_FILE" | sha256sum -c - && \
-  tar $TAR_OPTS $LIBGME_FILE && cd libgme-* && \
+  tar $TAR_OPTS $LIBGME_FILE && cd game-music-emu-* && \
   mkdir build && cd build && \
   cmake \
     $CMAKE_COMMON_FLAGS \
