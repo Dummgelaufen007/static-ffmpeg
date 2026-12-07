@@ -1177,7 +1177,7 @@ ARG X264_COMMIT=b35605ace3ddf7c1a5d67a2eb553f034aef41d55
 ADD --keep-git-dir=true --checksum=$X264_COMMIT $X264_URL#$X264_COMMIT /x264
 RUN \
   cd x264 && \
-  git fetch --unshallow --filter=tree:0 origin +refs/heads/master:refs/remotes/origin/master && \
+  git fetch --unshallow --filter=tree:0 origin +$X264_COMMIT:refs/remotes/origin/master && \
   ./configure \
     --enable-pic \
     --enable-static \

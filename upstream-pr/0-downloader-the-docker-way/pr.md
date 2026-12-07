@@ -34,7 +34,7 @@ ADD --checksum=$LIBGME_COMMIT $LIBGME_URL#$LIBGME_COMMIT /game-music-emu
 ADD --keep-git-dir=true --checksum=$X264_VERSION $X264_URL#$X264_VERSION /x264
 RUN \
   cd x264 && \
-  git fetch --unshallow --filter=tree:0 origin +refs/heads/master:refs/remotes/origin/master && \
+  git fetch --unshallow --filter=tree:0 origin +$X264_VERSION:refs/remotes/origin/master && \
 ```
 
 **Other lines.** `CURL_OPTS` and `TAR_OPTS` go; `curl`, `tar` and `git` stay for libjxl `deps.sh`, x264 and uavs3d.

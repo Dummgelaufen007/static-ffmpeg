@@ -910,7 +910,7 @@ ARG UAVS3D_COMMIT=0e20d2c291853f196c68922a264bcd8471d75b68
 ADD --keep-git-dir=true --checksum=$UAVS3D_COMMIT $UAVS3D_URL#$UAVS3D_COMMIT /uavs3d
 RUN \
   cd uavs3d && \
-  git fetch --unshallow --filter=tree:0 origin +refs/heads/master:refs/remotes/origin/master && \
+  git fetch --unshallow --filter=tree:0 origin +$UAVS3D_COMMIT:refs/remotes/origin/master && \
   mkdir build/linux && cd build/linux && \
   cmake3.5 \
     $CMAKE_COMMON_FLAGS \
@@ -1009,7 +1009,7 @@ ARG X264_VERSION=b35605ace3ddf7c1a5d67a2eb553f034aef41d55
 ADD --keep-git-dir=true --checksum=$X264_VERSION $X264_URL#$X264_VERSION /x264
 RUN \
   cd x264 && \
-  git fetch --unshallow --filter=tree:0 origin +refs/heads/master:refs/remotes/origin/master && \
+  git fetch --unshallow --filter=tree:0 origin +$X264_VERSION:refs/remotes/origin/master && \
   ./configure \
     --enable-pic \
     --enable-static \
