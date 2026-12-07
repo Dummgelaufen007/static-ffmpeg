@@ -1,10 +1,40 @@
 # bump: alpine /ALPINE_VERSION=alpine:([\d.]+)/ docker:alpine|^3
 # bump: alpine link "Release notes" https://alpinelinux.org/posts/Alpine-$LATEST-released.html
-ARG ALPINE_VERSION=alpine:3.24.4
-FROM $ALPINE_VERSION AS builder
+ARG ALPINE_VERSION=alpine:3.25.0
 
 # Alpine Package Keeper options
 ARG APK_OPTS=""
+
+# retry every error, also a failed tls handshake, which wget does not retry
+ARG CURL_OPTS="--fail --location --retry 9 --retry-all-errors --connect-timeout 10"
+
+# --no-same-owner as we don't care about uid/gid even if we run as root. fixes invalid gid/uid issue.
+ARG TAR_OPTS="--no-same-owner --extract --file"
+
+# autoreconf needs gettext-dev, whose libintl.h redirects gettext to libintl_ symbols; kept out of the builder so no other recipe compiles against it
+FROM $ALPINE_VERSION AS zvbi
+ARG APK_OPTS
+ARG CURL_OPTS
+ARG TAR_OPTS
+RUN apk add --no-cache $APK_OPTS curl autoconf automake libtool gettext-dev
+# bump: zvbi /ZVBI_VERSION=([\d.]+)/ https://github.com/zapping-vbi/zvbi.git|*
+# bump: zvbi after ./hashupdate Dockerfile ZVBI $LATEST
+# bump: zvbi link "NEWS" https://github.com/zapping-vbi/zvbi/blob/main/NEWS
+ARG ZVBI_VERSION=0.2.46
+ARG ZVBI_URL="https://github.com/zapping-vbi/zvbi/archive/refs/tags/v$ZVBI_VERSION.tar.gz"
+ARG ZVBI_SHA256=817a26118e2654155ee761cd39414885986a4315fdb6617af5314090ddfffd10
+RUN \
+  curl $CURL_OPTS -o zvbi.tar.gz "$ZVBI_URL" && \
+  echo "$ZVBI_SHA256  zvbi.tar.gz" | sha256sum -c - && \
+  mkdir zvbi && \
+  tar $TAR_OPTS zvbi.tar.gz -C zvbi --strip-components=1 && \
+  cd zvbi && \
+  autoreconf -fiv
+
+FROM $ALPINE_VERSION AS builder
+ARG APK_OPTS
+ARG CURL_OPTS
+ARG TAR_OPTS
 
 RUN apk add --no-cache $APK_OPTS \
   coreutils \
@@ -50,7 +80,13 @@ RUN apk add --no-cache $APK_OPTS \
   # replace the pcre2 and libffi downloads of glib
   pcre2-dev pcre2-static libffi-dev \
   # replaces the proxy-libintl download of glib
-  musl-libintl
+  musl-libintl \
+  # needed by curl
+  nghttp2-dev nghttp2-static \
+  nghttp3-dev nghttp3-static \
+  zstd-dev zstd-static \
+  libidn2-dev libidn2-static libunistring-static \
+  libpsl-dev libpsl-static
 
 # -O3 makes sure we compile with optimization. setting CFLAGS/CXXFLAGS seems to override
 # default automake cflags.
@@ -61,12 +97,6 @@ ARG CFLAGS="-O3 -static-libgcc -fno-strict-overflow -fstack-protector-all -fPIC"
 ARG CXXFLAGS="-O3 -static-libgcc -fno-strict-overflow -fstack-protector-all -fPIC"
 ARG LDFLAGS="-Wl,-z,relro,-z,now"
 ARG CMAKE_COMMON_FLAGS="-DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_LIBDIR=lib"
-
-# retry every error, also a failed tls handshake, which wget does not retry
-ARG CURL_OPTS="--fail --location --retry 9 --retry-all-errors --connect-timeout 10"
-
-# --no-same-owner as we don't care about uid/gid even if we run as root. fixes invalid gid/uid issue.
-ARG TAR_OPTS="--no-same-owner --extract --file"
 
 # before aom as libvmaf uses it
 # bump: vmaf /VMAF_VERSION=([\d.]+)/ https://github.com/Netflix/vmaf.git|*
@@ -97,9 +127,9 @@ RUN sed -i 's/-lvmaf /-lvmaf -lstdc++ /' /usr/local/lib/pkgconfig/libvmaf.pc
 # bump: glib /GLIB_VERSION=([\d.]+)/ https://gitlab.gnome.org/GNOME/glib.git|^2
 # bump: glib after ./hashupdate Dockerfile GLIB $LATEST
 # bump: glib link "NEWS" https://gitlab.gnome.org/GNOME/glib/-/blob/main/NEWS?ref_type=heads
-ARG GLIB_VERSION=2.90.1
+ARG GLIB_VERSION=2.91.0
 ARG GLIB_URL="https://download.gnome.org/sources/glib/${GLIB_VERSION%.*}/glib-$GLIB_VERSION.tar.xz"
-ARG GLIB_SHA256=93c941aa17d5eb1d53fe838365f29a8b4e539c222a256d974ec8f30fc413e396
+ARG GLIB_SHA256=f1bd54b70a58aabd408adf9bb48c5e9e2dfa7894c4c5be26ba508f088a704dcf
 RUN \
   curl $CURL_OPTS -o glib.tar.xz "$GLIB_URL" && \
   echo "$GLIB_SHA256  glib.tar.xz" | sha256sum -c - && \
@@ -122,9 +152,9 @@ RUN sed -i 's/-Wl,--export-dynamic//' /usr/local/lib/pkgconfig/gmodule-2.0.pc /u
 # bump: harfbuzz /LIBHARFBUZZ_VERSION=([\d.]+)/ https://github.com/harfbuzz/harfbuzz.git|*
 # bump: harfbuzz after ./hashupdate Dockerfile LIBHARFBUZZ $LATEST
 # bump: harfbuzz link "NEWS" https://github.com/harfbuzz/harfbuzz/blob/main/NEWS
-ARG LIBHARFBUZZ_VERSION=15.1.0
+ARG LIBHARFBUZZ_VERSION=15.2.0
 ARG LIBHARFBUZZ_URL="https://github.com/harfbuzz/harfbuzz/releases/download/$LIBHARFBUZZ_VERSION/harfbuzz-$LIBHARFBUZZ_VERSION.tar.xz"
-ARG LIBHARFBUZZ_SHA256=0fc7c565443a5f4be7da65ac5ee5bd737d9b158dc908708b7689a0a5796b0c8d
+ARG LIBHARFBUZZ_SHA256=e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb
 RUN \
   curl $CURL_OPTS -o harfbuzz.tar.xz "$LIBHARFBUZZ_URL" && \
   echo "$LIBHARFBUZZ_SHA256  harfbuzz.tar.xz" | sha256sum -c - && \
@@ -168,9 +198,9 @@ RUN \
 # bump: pango /PANGO_VERSION=([\d.]+)/ https://github.com/GNOME/pango.git|/\d+\.\d+\.\d+/|*
 # bump: pango after ./hashupdate Dockerfile PANGO $LATEST
 # bump: pango link "NEWS" https://gitlab.gnome.org/GNOME/pango/-/blob/main/NEWS?ref_type=heads
-ARG PANGO_VERSION=1.58.2
+ARG PANGO_VERSION=1.59.0
 ARG PANGO_URL="https://download.gnome.org/sources/pango/${PANGO_VERSION%.*}/pango-$PANGO_VERSION.tar.xz"
-ARG PANGO_SHA256=342385b6ca3b7c73455d7c80a13b7dbe4489e00bc3bd4c5bd6ed4dce421e374a
+ARG PANGO_SHA256=83e24a8cb7fa42c7a679789bd9793179c9f1777524f25e301b77efd7d1f2bbc0
 RUN \
   curl $CURL_OPTS -o pango.tar.xz "$PANGO_URL" && \
   echo "$PANGO_SHA256  pango.tar.xz" | sha256sum -c - && \
@@ -442,14 +472,16 @@ RUN \
   make -j$(nproc) install; \
   fi
 
-# bump: libgme /LIBGME_COMMIT=([[:xdigit:]]+)/ gitrefs:https://github.com/libgme/game-music-emu.git|re:#^refs/heads/master$#|@commit
+# bump: libgme /LIBGME_VERSION=([\d.]+)/ https://github.com/libgme/game-music-emu.git|*
 # bump: libgme after ./hashupdate Dockerfile LIBGME $LATEST
-# bump: libgme link "Source diff $CURRENT..$LATEST" https://github.com/libgme/game-music-emu/compare/$CURRENT..v$LATEST
-ARG LIBGME_URL="https://github.com/libgme/game-music-emu.git"
-ARG LIBGME_COMMIT=f68963b1de0633149b05732113d3c3113c6f63a1
+# bump: libgme link "Source diff $CURRENT..$LATEST" https://github.com/libgme/game-music-emu/compare/$CURRENT..$LATEST
+ARG LIBGME_VERSION=0.6.6
+ARG LIBGME_URL="https://github.com/libgme/game-music-emu/archive/refs/tags/$LIBGME_VERSION.tar.gz"
+ARG LIBGME_SHA256=26cc300d0259b694fa228502a51e5cda9c9897d6a82389fb93ce7a261511708d
 RUN \
-  git clone "$LIBGME_URL" && \
-  cd game-music-emu && git checkout --recurse-submodules $LIBGME_COMMIT && \
+  curl $CURL_OPTS -o libgme.tar.gz "$LIBGME_URL" && \
+  echo "$LIBGME_SHA256  libgme.tar.gz" | sha256sum -c - && \
+  tar $TAR_OPTS libgme.tar.gz && cd game-music-emu-* && \
   mkdir build && cd build && \
   cmake \
     $CMAKE_COMMON_FLAGS \
@@ -701,16 +733,13 @@ RUN \
 # bump: libshine after ./hashupdate Dockerfile LIBSHINE $LATEST
 # bump: libshine link "CHANGELOG" https://github.com/toots/shine/blob/master/ChangeLog
 # bump: libshine link "Source diff $CURRENT..$LATEST" https://github.com/toots/shine/compare/$CURRENT..$LATEST
-ARG LIBSHINE_VERSION=3.1.1
+ARG LIBSHINE_VERSION=4.0.0
 ARG LIBSHINE_URL="https://github.com/toots/shine/releases/download/$LIBSHINE_VERSION/shine-$LIBSHINE_VERSION.tar.gz"
-ARG LIBSHINE_SHA256=58e61e70128cf73f88635db495bfc17f0dde3ce9c9ac070d505a0cd75b93d384
+ARG LIBSHINE_SHA256=e6551d582b655dd44cf4f70f0a6166851bc405b8db213d90353d04e7a798ab75
 RUN \
   curl $CURL_OPTS -o libshine.tar.gz "$LIBSHINE_URL" && \
-  # https://github.com/toots/shine/commit/098b9aaa6770a41bdf3f9c049307c1398f04d2d3
   echo "$LIBSHINE_SHA256  libshine.tar.gz" | sha256sum -c - && \
   tar $TAR_OPTS libshine.tar.gz && cd shine-* && \
-  sed -i 's/shine_mdct_initialise()/shine_mdct_initialise(shine_global_config *config)/' src/lib/l3mdct.h && \
-  sed -i '/^CFLAGS = /s/ -O2//' Makefile.in && \
   ./configure \
     --with-pic \
     --enable-static \
@@ -766,13 +795,13 @@ RUN \
 ARG LIBSSH_VERSION=0.12.2
 ARG LIBSSH_URL="https://gitlab.com/libssh/libssh-mirror/-/archive/libssh-$LIBSSH_VERSION/libssh-mirror-libssh-$LIBSSH_VERSION.tar.gz"
 ARG LIBSSH_SHA256=92fef8a348070a6786667ed724d5e808d2530464bac37559a8d59c70ab1f1a83
-# LIBSSH_STATIC=1 is REQUIRED to link statically against libssh.a so add to pkg-config file
+# libssh.pc lists its openssl and zlib dependencies only with gssapi
 RUN \
   curl $CURL_OPTS -o libssh.tar.gz "$LIBSSH_URL" && \
   echo "$LIBSSH_SHA256  libssh.tar.gz" | sha256sum -c - && \
   tar $TAR_OPTS libssh.tar.gz && cd libssh-* && \
   mkdir build && cd build && \
-  echo -e 'Requires.private: libssl libcrypto zlib \nLibs.private: -DLIBSSH_STATIC=1 -lssh\nCflags.private: -DLIBSSH_STATIC=1 -I${CMAKE_INSTALL_FULL_INCLUDEDIR}' >> ../libssh.pc.cmake && \
+  echo 'Requires.private: libssl libcrypto zlib' >> ../libssh.pc.cmake && \
   cmake \
     $CMAKE_COMMON_FLAGS \
     -DWITH_GSSAPI=OFF \
@@ -791,6 +820,67 @@ RUN \
     -DWITH_INTERNAL_DOC=OFF \
     .. && \
   make -j$(nproc) install
+
+# alpine's ngtcp2 only has the gnutls crypto backend, curl's HTTP/3 needs the openssl one
+# bump: ngtcp2 /NGTCP2_VERSION=([\d.]+)/ https://github.com/ngtcp2/ngtcp2.git|*
+# bump: ngtcp2 after ./hashupdate Dockerfile NGTCP2 $LATEST
+# bump: ngtcp2 link "Release notes" https://github.com/ngtcp2/ngtcp2/releases/tag/v$LATEST
+ARG NGTCP2_VERSION=1.26.0
+ARG NGTCP2_URL="https://github.com/ngtcp2/ngtcp2/releases/download/v$NGTCP2_VERSION/ngtcp2-$NGTCP2_VERSION.tar.xz"
+ARG NGTCP2_SHA256=7804aa0fa1c39942ba322a90805824c37231f7675b08d0c3cc4332858a7b085e
+RUN \
+  curl $CURL_OPTS -o ngtcp2.tar.xz "$NGTCP2_URL" && \
+  echo "$NGTCP2_SHA256  ngtcp2.tar.xz" | sha256sum -c - && \
+  tar $TAR_OPTS ngtcp2.tar.xz && cd ngtcp2-* && \
+  ./configure \
+    --disable-shared \
+    --enable-static \
+    --enable-lib-only \
+    --with-openssl && \
+  make -j$(nproc) install
+
+# bump: libcurl /LIBCURL_VERSION=([\d.]+)/ gitrefs:https://github.com/curl/curl.git|re:#^refs/tags/curl-(\d+)_(\d+)_(\d+)$#${1}.${2}.${3}#|*
+# bump: libcurl after ./hashupdate Dockerfile LIBCURL $LATEST
+# bump: libcurl link "Changelog" https://curl.se/ch/$LATEST.html
+ARG LIBCURL_VERSION=8.23.0
+ARG LIBCURL_URL="https://curl.se/download/curl-$LIBCURL_VERSION.tar.xz"
+ARG LIBCURL_SHA256=8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5
+# ffmpeg's libcurl protocol only speaks http and https
+RUN \
+  curl $CURL_OPTS -o libcurl.tar.xz "$LIBCURL_URL" && \
+  echo "$LIBCURL_SHA256  libcurl.tar.xz" | sha256sum -c - && \
+  tar $TAR_OPTS libcurl.tar.xz && cd curl-* && \
+  ./configure \
+    --disable-shared \
+    --enable-static \
+    --with-openssl \
+    --with-ngtcp2 \
+    --with-nghttp3 \
+    --with-nghttp2 \
+    --with-zlib \
+    --with-brotli \
+    --with-zstd \
+    --with-libidn2 \
+    --with-libpsl \
+    --disable-dict \
+    --disable-file \
+    --disable-ftp \
+    --disable-gopher \
+    --disable-imap \
+    --disable-ipfs \
+    --disable-ldap \
+    --disable-mqtt \
+    --disable-pop3 \
+    --disable-rtsp \
+    --disable-smtp \
+    --disable-telnet \
+    --disable-tftp \
+    --disable-websockets \
+    --disable-docs \
+    --disable-manual && \
+  make -j$(nproc) -C lib install && \
+  make -C include install && \
+  make install-pkgconfigDATA
 
 # bump: svtav1 /SVTAV1_VERSION=([\d.]+)/ https://gitlab.com/AOMediaCodec/SVT-AV1.git|*
 # bump: svtav1 after ./hashupdate Dockerfile SVTAV1 $LATEST
@@ -892,16 +982,11 @@ RUN \
   echo "$VIDSTAB_SHA256  vid.stab.tar.gz" | sha256sum -c - && \
   tar $TAR_OPTS vid.stab.tar.gz && cd vid.stab-* && \
   mkdir build && cd build && \
-  # This line workarounds the issue that happens when the image builds in emulated (buildx) arm64 environment.
-  # Since in emulated container the /proc is mounted from the host, the cmake not able to detect CPU features correctly.
-  sed -i 's/include (FindSSE)/if(CMAKE_SYSTEM_ARCH MATCHES "amd64")\ninclude (FindSSE)\nendif()/' ../CMakeLists.txt && \
   cmake \
-    -DCMAKE_SYSTEM_ARCH=$(arch) \
     $CMAKE_COMMON_FLAGS \
     -DUSE_OMP=ON \
     .. && \
   make -j$(nproc) install
-RUN echo "Libs.private: -ldl" >> /usr/local/lib/pkgconfig/vidstab.pc
 
 # bump: vorbis /VORBIS_VERSION=([\d.]+)/ https://github.com/xiph/vorbis.git|*
 # bump: vorbis after ./hashupdate Dockerfile VORBIS $LATEST
@@ -995,7 +1080,6 @@ RUN \
   echo "$X265_SHA256  x265.tar.gz" | sha256sum -c - && \
   tar $TAR_OPTS x265.tar.gz && cd x265_*/build/linux && \
   sed -i '/^cmake / s/$/ ${CMAKEFLAGS}/' ./multilib.sh && \
-  sed -i 's/ -DENABLE_SHARED=OFF//g' ./multilib.sh && \
   # hdr10+ for the 10 and 12 bit builds only, 8 bit has no use for it
   sed -i 's/-DHIGH_BIT_DEPTH=ON/& -DENABLE_HDR10_PLUS=ON/' ./multilib.sh && \
   sed -i '1i #include <cstdint>' ../../source/dynamicHDR10/json11/json11.cpp && \
@@ -1052,7 +1136,6 @@ RUN \
   tar $TAR_OPTS xeve.tar.gz && \
   cd xeve-* && \
   echo v$XEVE_VERSION > version.txt && \
-  sed -i 's/mc_filter_bilin/xevem_mc_filter_bilin/' src_main/sse/xevem_mc_sse.c && \
   mkdir build && cd build && \
   cmake \
     -DARM="$(if [ $(uname -m) == aarch64 ]; then echo TRUE; else echo FALSE; fi)" \
@@ -1142,11 +1225,8 @@ RUN \
     -DJPEGXL_FORCE_SYSTEM_HWY=ON && \
   cmake --build build -j$(nproc) && \
   cmake --install build
-# workaround for ffmpeg configure script
-RUN \
-  sed -i 's/-ljxl/-ljxl -lstdc++ /' /usr/local/lib/pkgconfig/libjxl.pc && \
-  sed -i 's/-ljxl_cms/-ljxl_cms -lstdc++ /' /usr/local/lib/pkgconfig/libjxl_cms.pc && \
-  sed -i 's/-ljxl_threads/-ljxl_threads -lstdc++ /' /usr/local/lib/pkgconfig/libjxl_threads.pc
+# libjxl.pc and libjxl_cms.pc carry -lstdc++ already, libjxl_threads.pc does not
+RUN sed -i 's/-ljxl_threads/-ljxl_threads -lstdc++ /' /usr/local/lib/pkgconfig/libjxl_threads.pc
 
 # bump: libzmq /LIBZMQ_VERSION=([\d.]+)/ https://github.com/zeromq/libzmq.git|*
 # bump: libzmq after ./hashupdate Dockerfile LIBZMQ $LATEST
@@ -1168,6 +1248,23 @@ RUN \
     --enable-static && \
   make -j$(nproc) install
 
+# ffmpeg only decodes, so no capture interfaces and no png page export
+COPY --from=zvbi /zvbi/ /zvbi/
+RUN \
+  cd zvbi && \
+  ac_cv_lib_png_png_destroy_write_struct=no \
+  ./configure \
+    --disable-dependency-tracking \
+    --disable-shared \
+    --enable-static \
+    --with-pic \
+    --disable-v4l \
+    --disable-dvb \
+    --disable-proxy \
+    --disable-nls && \
+  make -j$(nproc) -C src install && \
+  make install-pkgconfigDATA
+
 # bump: vvenc /VVENC_VERSION=([\d.]+)/ https://github.com/fraunhoferhhi/vvenc.git|*
 # bump: vvenc after ./hashupdate Dockerfile VVENC $LATEST
 # bump: vvenc link "CHANGELOG" https://github.com/fraunhoferhhi/vvenc/releases/tag/v$LATEST
@@ -1178,7 +1275,6 @@ RUN \
   curl $CURL_OPTS -o vvenc.tar.gz "$VVENC_URL" && \
   echo "$VVENC_SHA256  vvenc.tar.gz" | sha256sum -c - && \
   tar $TAR_OPTS vvenc.tar.gz && cd vvenc-* && \
-  sed -i 's/-Werror;//' source/Lib/vvenc/CMakeLists.txt && \
   cmake \
     -S . \
     -B build/release-static \
@@ -1221,16 +1317,13 @@ RUN \
   cmake --build build --target install && \
   sed -i 's/^Libs:.*/Libs: -L${libdir} -lwhisper -lggml -lggml-cpu -lggml-base -lstdc++ -lm -fopenmp/' /usr/local/lib/pkgconfig/whisper.pc
 
-# bump: ffmpeg/FFMPEG_VERSION=([\d.]+)/ https://github.com/FFmpeg/FFmpeg.git|*
+# bump: ffmpeg /FFMPEG_VERSION=([\d.]+)/ https://github.com/FFmpeg/FFmpeg.git|*
 # bump: ffmpeg after ./hashupdate Dockerfile FFMPEG $LATEST
 # bump: ffmpeg link "Changelog" https://github.com/FFmpeg/FFmpeg/blob/n$LATEST/Changelog
 # bump: ffmpeg link "Source diff $CURRENT..$LATEST" https://github.com/FFmpeg/FFmpeg/compare/n$CURRENT..n$LATEST
-ARG FFMPEG_VERSION=9.0.2
+ARG FFMPEG_VERSION=9.1
 ARG FFMPEG_URL="https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.bz2"
-ARG FFMPEG_SHA256=ee80a25a5621df84498cef46917be87eab3b4f01951e85c2c7cbe5c94914ee70
-# openapv >= 1.1 API, in release/9.0 after 9.0.2
-ARG FFMPEG_OAPV_URL="https://github.com/FFmpeg/FFmpeg/commit/c54710db21c1827dbc3e47658a562525af0fe528.patch"
-ARG FFMPEG_OAPV_SHA256=f773a85ec68f3b26e0b2ab3cddb7a304df5be8eb5c1887c9b627e23e782c7ec2
+ARG FFMPEG_SHA256=1ba978f21a9cdf3506a98afb6b410f62c42a7225b08952ff437204156dfe7bef
 # sed changes --toolchain=hardened -pie to -static-pie
 #
 # ldflags stack-size=2097152 is to increase default stack size from 128KB (musl default) to something
@@ -1239,11 +1332,8 @@ ARG FFMPEG_OAPV_SHA256=f773a85ec68f3b26e0b2ab3cddb7a304df5be8eb5c1887c9b627e23e7
 RUN \
   curl $CURL_OPTS -o ffmpeg.tar.bz2 "$FFMPEG_URL" && \
   echo "$FFMPEG_SHA256  ffmpeg.tar.bz2" | sha256sum -c - && \
-  curl $CURL_OPTS -o ffmpeg-oapv.patch "$FFMPEG_OAPV_URL" && \
-  echo "$FFMPEG_OAPV_SHA256  ffmpeg-oapv.patch" | sha256sum -c - && \
   tar $TAR_OPTS ffmpeg.tar.bz2 && cd ffmpeg-* && \
-  git apply ../ffmpeg-oapv.patch && \
-  FDKAAC_FLAGS=$(if [[ -n "$ENABLE_FDKAAC" ]] ;then echo " --enable-libfdk-aac --enable-nonfree " ;else echo ""; fi) && \
+  FDKAAC_FLAGS=$(if [[ -n "$ENABLE_FDKAAC" ]] ;then echo " --enable-libfdk-aac --enable-libfdk-xhe-aac --enable-nonfree " ;else echo ""; fi) && \
   sed -i 's/add_ldexeflags -fPIE -pie/add_ldexeflags -fPIE -static-pie/' configure && \
   ./configure \
   --pkg-config-flags="--static" \
@@ -1257,6 +1347,7 @@ RUN \
   --enable-gpl \
   --enable-version3 \
   $FDKAAC_FLAGS \
+  --enable-cairo \
   --enable-chromaprint \
   --enable-fontconfig \
   --enable-gray \
@@ -1266,6 +1357,7 @@ RUN \
   --enable-libaribb24 \
   --enable-libass \
   --enable-libbluray \
+  --enable-libcurl \
   --enable-libdav1d \
   --enable-libdavs2 \
   --enable-libdvdnav \
@@ -1316,6 +1408,7 @@ RUN \
   --enable-libxvid \
   --enable-libzimg \
   --enable-libzmq \
+  --enable-libzvbi \
   --enable-openssl \
   --enable-whisper \
   || (cat ffbuild/config.log ; false) \
@@ -1331,11 +1424,14 @@ RUN \
   LIBSAMPLERATE_VERSION=$(pkg-config --modversion samplerate) \
   LIBVO_AMRWBENC_VERSION=$(pkg-config --modversion vo-amrwbenc) \
   LIBXML2_VERSION=$(pkg-config --modversion libxml-2.0) \
+  NGHTTP2_VERSION=$(pkg-config --modversion libnghttp2) \
+  NGHTTP3_VERSION=$(pkg-config --modversion libnghttp3) \
   OPENSSL_VERSION=$(pkg-config --modversion openssl) \
   PCRE2_VERSION=$(pkg-config --modversion libpcre2-8) \
   PIXMAN_VERSION=$(pkg-config --modversion pixman-1) \
   SNAPPY_VERSION=$(apk info -a snappy $APK_OPTS | head -n1 | awk '{print $1}' | sed -e 's/snappy-//') \
   SOXR_VERSION=$(pkg-config --modversion soxr) \
+  ZVBI_VERSION=$(pkg-config --modversion zvbi-0.2) \
   jq -n \
   '{ \
   chromaprint: env.CHROMAPRINT_VERSION, \
@@ -1349,6 +1445,7 @@ RUN \
   libaribb24: env.LIBARIBB24_VERSION, \
   libass: env.LIBASS_VERSION, \
   libbluray: env.LIBBLURAY_VERSION, \
+  libcurl: env.LIBCURL_VERSION, \
   libdav1d: env.DAV1D_VERSION, \
   libdavs2: env.DAVS2_VERSION, \
   libdvdcss: env.LIBDVDCSS_VERSION, \
@@ -1357,7 +1454,7 @@ RUN \
   libffi: env.LIBFFI_VERSION, \
   libfreetype: env.FREETYPE_VERSION, \
   libfribidi: env.FRIBIDI_VERSION, \
-  libgme: env.LIBGME_COMMIT, \
+  libgme: env.LIBGME_VERSION, \
   libgsm: env.LIBGSM_VERSION, \
   libharfbuzz: env.LIBHARFBUZZ_VERSION, \
   libjxl: env.LIBJXL_VERSION, \
@@ -1403,6 +1500,10 @@ RUN \
   libxvid: env.XVID_VERSION, \
   libzimg: env.ZIMG_VERSION, \
   libzmq: env.LIBZMQ_VERSION, \
+  libzvbi: env.ZVBI_VERSION, \
+  nghttp2: env.NGHTTP2_VERSION, \
+  nghttp3: env.NGHTTP3_VERSION, \
+  ngtcp2: env.NGTCP2_VERSION, \
   openssl: env.OPENSSL_VERSION, \
   pcre2: env.PCRE2_VERSION, \
   pixman: env.PIXMAN_VERSION, \

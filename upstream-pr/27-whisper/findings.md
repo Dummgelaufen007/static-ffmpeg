@@ -46,7 +46,19 @@ Issue: https://github.com/wader/static-ffmpeg/issues/713. wader's WIP branch
   `INS_ENB` is ON, so `GGML_SSE42`, `GGML_AVX`, `GGML_AVX2`, `GGML_BMI2`,
   `GGML_FMA`, `GGML_F16C` default ON. Without `GGML_CPU_ALL_VARIANTS` (needs
   `GGML_BACKEND_DL`) there is no runtime dispatch: the whisper filter needs an
-  AVX2 CPU on amd64. Not measured on a CPU without AVX2.
+  AVX2 CPU on amd64.
+- m73x (Pentium G3220T, no AVX/AVX2/FMA/BMI2/F16C), mini build of the recipe
+  with alpine 3.25.0 and ffmpeg 9.1 (`--disable-everything` plus the filter):
+  ggml compiles with `-mavx2`. `-version` and `-h filter=whisper` run;
+  `-f lavfi -i sine=d=3 -af whisper=model=ggml-tiny.en.bin` ends with
+  `Illegal instruction`, exit 132. The rest of ffmpeg runs, the filter crashes
+  without an error message, and the image's `-h filter=whisper` test passes
+  on such a CPU.
+- arm64: `ggml/src/ggml-cpu/CMakeLists.txt` adds `-march` with
+  `GGML_NATIVE=OFF` only for `GGML_CPU_ARM_ARCH` (default empty) or
+  `GGML_CPU_ALL_VARIANTS`. alpine 3.25.0 gcc on arm64 defaults to
+  `-march=armv8-a` and defines `__ARM_FEATURE_FMA`, not `DOTPROD`,
+  `MATMUL_INT8` or `SVE`: runs on every arm64 CPU, without dotprod and i8mm.
 
 ## 1.8.3 → 1.9.5, relevant for the build
 
@@ -57,6 +69,6 @@ Issue: https://github.com/wader/static-ffmpeg/issues/713. wader's WIP branch
 
 ## Not checked
 
-- Full image build of the slice; `RUN ["/ffmpeg", "-h", "filter=whisper"]`.
-- arm64.
-- Transcription with a model.
+- Full image build of the slice.
+- arm64 build and run (derived from code and compiler defaults only).
+- Transcription on an AVX2 CPU.
