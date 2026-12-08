@@ -950,17 +950,15 @@ RUN \
     --with-pic && \
   make -j$(nproc) install
 
-# bump: uavs3d /UAVS3D_VERSION=([\d.]+)/ https://github.com/uavs3/uavs3d.git|*
-# bump: uavs3d after ./hashupdate Dockerfile UAVS3D $LATEST
+# bump: uavs3d /UAVS3D_COMMIT=([[:xdigit:]]+)/ gitrefs:https://github.com/uavs3/uavs3d.git|re:#^refs/heads/master$#|@commit
 # bump: uavs3d link "Source diff $CURRENT..$LATEST" https://github.com/uavs3/uavs3d/compare/$CURRENT..$LATEST
-ARG UAVS3D_VERSION=1.2
-ARG UAVS3D_URL="https://github.com/uavs3/uavs3d/archive/refs/tags/$UAVS3D_VERSION.tar.gz"
-ARG UAVS3D_FILE="uavs3d.$UAVS3D_VERSION.tar.gz"
-ARG UAVS3D_SHA256=faa1f1f82badc0603d9944bb5af7b961dd42236e2c3a7aa8fcfc080bbeb5b157
+ARG UAVS3D_URL="https://github.com/uavs3/uavs3d.git"
+ARG UAVS3D_COMMIT=0e20d2c291853f196c68922a264bcd8471d75b68
 # the 8 bit build rejects 10 bit streams
-ADD --checksum=sha256:$UAVS3D_SHA256 --unpack=true $UAVS3D_URL /
+ADD --keep-git-dir=true --checksum=$UAVS3D_COMMIT $UAVS3D_URL#$UAVS3D_COMMIT /uavs3d
 RUN \
-  cd uavs3d-* && \
+  cd uavs3d && \
+  git fetch --unshallow --filter=tree:0 origin +$UAVS3D_COMMIT:refs/remotes/origin/master && \
   mkdir build/linux && cd build/linux && \
   cmake3.5 \
     $CMAKE_COMMON_FLAGS \
@@ -1491,7 +1489,7 @@ RUN \
   libtheora: env.THEORA_VERSION, \
   libtwolame: env.TWOLAME_VERSION, \
   libunibreak: env.LIBUNIBREAK_VERSION, \
-  libuavs3d: env.UAVS3D_VERSION, \
+  libuavs3d: env.UAVS3D_COMMIT, \
   libvidstab: env.VIDSTAB_VERSION, \
   libvmaf: env.VMAF_VERSION, \
   libvo_amrwbenc: env.LIBVO_AMRWBENC_VERSION, \
