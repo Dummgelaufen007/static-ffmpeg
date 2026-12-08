@@ -69,8 +69,6 @@ RUN apk add $APK_OPTS \
   musl-libintl \
   # needed by cairo
   pixman-dev pixman-static \
-  # needed by librtmp
-  linux-headers \
   # needed by rubberband
   libsamplerate-dev libsamplerate-static \
   # needed by curl
@@ -753,15 +751,6 @@ RUN \
     --library-type staticlib \
     --no-default-features \
     --features asm,threading,git_version,capi
-
-# bump: librtmp /LIBRTMP_COMMIT=([[:xdigit:]]+)/ gitrefs:https://git.ffmpeg.org/rtmpdump.git|re:#^refs/heads/master$#|@commit
-# bump: librtmp link "Commit diff $CURRENT..$LATEST" https://git.ffmpeg.org/gitweb/rtmpdump.git/commitdiff/$LATEST?ds=sidebyside
-ARG LIBRTMP_URL="git://git.ffmpeg.org/rtmpdump.git"
-ARG LIBRTMP_COMMIT=138fdb258d9fc26f1843fd1b891180416c9dc575
-RUN \
-  git clone "$LIBRTMP_URL" && cd rtmpdump && \
-  git checkout --recurse-submodules $LIBRTMP_COMMIT && \
-  make SYS=posix SHARED=off XCFLAGS="$CFLAGS" OPT= -j$(nproc) install
 
 # bump: rubberband /RUBBERBAND_VERSION=([\d.]+)/ https://github.com/breakfastquay/rubberband.git|*
 # bump: rubberband after ./hashupdate Dockerfile RUBBERBAND $LATEST
@@ -1471,7 +1460,6 @@ RUN \
   --enable-librabbitmq \
   --enable-librav1e \
   --enable-librsvg \
-  --enable-librtmp \
   --enable-librubberband \
   --enable-libshine \
   --enable-libsnappy \
@@ -1562,7 +1550,6 @@ RUN \
   librabbitmq: env.LIBRABBITMQ_VERSION, \
   librav1e: env.RAV1E_VERSION, \
   librsvg: env.LIBRSVG_VERSION, \
-  librtmp: env.LIBRTMP_COMMIT, \
   librubberband: env.RUBBERBAND_VERSION, \
   libsamplerate: env.LIBSAMPLERATE_VERSION, \
   libshine: env.LIBSHINE_VERSION, \

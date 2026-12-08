@@ -83,8 +83,6 @@ RUN apk add $APK_OPTS \
   musl-libintl \
   # needed by cairo
   pixman-dev pixman-static \
-  # needed by librtmp
-  linux-headers \
   # needed by rubberband
   libsamplerate-dev libsamplerate-static \
   # needed by curl
@@ -776,17 +774,6 @@ RUN --mount=from=downloader,src=/downloads/$RAV1E_FILE,dst=/$RAV1E_FILE --mount=
     --no-default-features \
     --features asm,threading,git_version,capi && \
   echo "$RAV1E_VERSION" > /usr/local/share/versions/librav1e
-
-FROM base AS librtmp
-# bump: librtmp /LIBRTMP_COMMIT=([[:xdigit:]]+)/ gitrefs:https://git.ffmpeg.org/rtmpdump.git|re:#^refs/heads/master$#|@commit
-# bump: librtmp link "Commit diff $CURRENT..$LATEST" https://git.ffmpeg.org/gitweb/rtmpdump.git/commitdiff/$LATEST?ds=sidebyside
-ARG LIBRTMP_URL="git://git.ffmpeg.org/rtmpdump.git"
-ARG LIBRTMP_COMMIT=138fdb258d9fc26f1843fd1b891180416c9dc575
-ARG LIBRTMP_DIR="rtmpdump"
-RUN --mount=from=downloader,src=/downloads/$LIBRTMP_DIR,dst=/$LIBRTMP_DIR,rw \
-  cd $LIBRTMP_DIR && \
-  make SYS=posix SHARED=off XCFLAGS="$CFLAGS" OPT= -j$(nproc) -l$(nproc) install && \
-  echo "$LIBRTMP_COMMIT" > /usr/local/share/versions/librtmp
 
 FROM base AS rubberband
 # bump: rubberband /RUBBERBAND_VERSION=([\d.]+)/ https://github.com/breakfastquay/rubberband.git|*
@@ -1544,7 +1531,6 @@ COPY --link --from=libmodplug /usr/local/ /usr/local/
 COPY --link --from=libmysofa /usr/local/ /usr/local/
 COPY --link --from=librabbitmq /usr/local/ /usr/local/
 COPY --link --from=librsvg /usr/local/ /usr/local/
-COPY --link --from=librtmp /usr/local/ /usr/local/
 COPY --link --from=libshine /usr/local/ /usr/local/
 COPY --link --from=libssh /usr/local/ /usr/local/
 COPY --link --from=libvpx /usr/local/ /usr/local/
@@ -1641,7 +1627,6 @@ RUN --mount=from=downloader,src=/downloads/$FFMPEG_FILE,dst=/$FFMPEG_FILE \
   --enable-librabbitmq \
   --enable-librav1e \
   --enable-librsvg \
-  --enable-librtmp \
   --enable-librubberband \
   --enable-libshine \
   --enable-libsnappy \
