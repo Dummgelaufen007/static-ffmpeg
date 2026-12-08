@@ -1468,6 +1468,28 @@ RUN \
   cmake --build build/release-static --target install && \
   echo "$VVENC_VERSION" > /usr/local/share/versions/libvvenc
 
+FROM base AS whisper
+# bump: whispercpp /WHISPERCPP_VERSION=([\d.]+)/ https://github.com/ggml-org/whisper.cpp.git|^1
+# bump: whispercpp after ./hashupdate Dockerfile WHISPERCPP $LATEST
+# bump: whispercpp link "Release notes" https://github.com/ggml-org/whisper.cpp/releases/tag/v$LATEST
+ARG WHISPERCPP_VERSION=1.9.6
+ARG WHISPERCPP_URL="https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v$WHISPERCPP_VERSION.tar.gz"
+ARG WHISPERCPP_FILE="whispercpp.$WHISPERCPP_VERSION.tar.gz"
+ARG WHISPERCPP_SHA256=7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445
+ADD --checksum=sha256:$WHISPERCPP_SHA256 --unpack=true $WHISPERCPP_URL /
+RUN \
+  cd whisper.cpp-* && \
+  cmake -B build -G Ninja \
+    $CMAKE_COMMON_FLAGS \
+    -DGGML_NATIVE=OFF \
+    -DWHISPER_BUILD_TESTS=OFF \
+    -DWHISPER_BUILD_EXAMPLES=OFF && \
+  cmake --build build -j$(nproc) -- -l$(nproc) && \
+  cmake --build build --target install && \
+  # whisper.pc has the static libraries in the wrong order, misses ggml-cpu and the C++/OpenMP runtimes
+  sed -i 's/^Libs:.*/Libs: -L${libdir} -lwhisper -lggml -lggml-cpu -lggml-base -lstdc++ -lm -fopenmp/' /usr/local/lib/pkgconfig/whisper.pc && \
+  echo "$WHISPERCPP_VERSION" > /usr/local/share/versions/whispercpp
+
 FROM base AS libzvbi
 # ffmpeg only decodes, so no capture interfaces and no png page export
 COPY --link --from=zvbi /zvbi/ /zvbi/
@@ -1527,6 +1549,7 @@ COPY --link --from=uavs3d /usr/local/ /usr/local/
 COPY --link --from=vid.stab /usr/local/ /usr/local/
 COPY --link --from=vorbis /usr/local/ /usr/local/
 COPY --link --from=vvenc /usr/local/ /usr/local/
+COPY --link --from=whisper /usr/local/ /usr/local/
 COPY --link --from=x264 /usr/local/ /usr/local/
 COPY --link --from=x265 /usr/local/ /usr/local/
 COPY --link --from=xavs2 /usr/local/ /usr/local/
@@ -1630,6 +1653,7 @@ RUN \
   --enable-libzmq \
   --enable-libzvbi \
   --enable-openssl \
+  --enable-whisper \
   || (cat ffbuild/config.log ; false) && \
   make -j$(nproc) -l$(nproc) install
 
@@ -1712,6 +1736,7 @@ COPY --link --from=builder /var/cache/fontconfig/ /var/cache/fontconfig/
 RUN ["/ffmpeg", "-version"]
 RUN ["/ffprobe", "-version"]
 RUN ["/ffmpeg", "-hide_banner", "-buildconf"]
+RUN ["/ffmpeg", "-hide_banner", "-h", "filter=whisper"]
 # stack size
 RUN ["/ffmpeg", "-f", "lavfi", "-i", "testsrc", "-c:v", "libsvtav1", "-t", "100ms", "-f", "null", "-"]
 # dns
