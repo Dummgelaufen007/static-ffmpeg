@@ -451,6 +451,8 @@ ARG DAVS2_SHA256=b697d0b376a1c7f7eda3a4cc6d29707c8154c4774358303653f0a9727f923cc
 RUN --mount=from=downloader,src=/downloads/$DAVS2_FILE,dst=/$DAVS2_FILE \
   tar $TAR_OPTS /$DAVS2_FILE && \
   cd davs2-*/build/linux && \
+  # callers only guarantee a 16 byte aligned stack, 32 makes the AVX2 code crash
+  sed -i 's/preferred-stack-boundary=5/preferred-stack-boundary=4/; s/stack_alignment=32/stack_alignment=16/' configure && \
   # the source has assembler for x86 only
   ./configure \
     $([ "$(arch)" = x86_64 ] || echo --disable-asm) \
@@ -614,10 +616,10 @@ FROM base AS mp3lame
 # bump: mp3lame /MP3LAME_VERSION=([\d.]+)/ svn:http://svn.code.sf.net/p/lame/svn|/^RELEASE__(.*)$/|/_/./|*
 # bump: mp3lame after ./hashupdate Dockerfile MP3LAME $LATEST
 # bump: mp3lame link "ChangeLog" http://svn.code.sf.net/p/lame/svn/trunk/lame/ChangeLog
-ARG MP3LAME_VERSION=4.0
+ARG MP3LAME_VERSION=4.1
 ARG MP3LAME_URL="https://downloads.sourceforge.net/project/lame/lame/$MP3LAME_VERSION/lame-$MP3LAME_VERSION.tar.gz"
 ARG MP3LAME_FILE="mp3lame.$MP3LAME_VERSION.tar.gz"
-ARG MP3LAME_SHA256=3df5124d5ad3a98312ffd7ba6a9b36230e4f8a3e66d3ce0f425e336c32d216eb
+ARG MP3LAME_SHA256=9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11
 RUN --mount=from=downloader,src=/downloads/$MP3LAME_FILE,dst=/$MP3LAME_FILE \
   tar $TAR_OPTS /$MP3LAME_FILE && \
   cd lame-* && \
@@ -918,10 +920,10 @@ RUN --mount=from=downloader,src=/downloads/$NGTCP2_FILE,dst=/$NGTCP2_FILE \
 # bump: libcurl /LIBCURL_VERSION=([\d.]+)/ gitrefs:https://github.com/curl/curl.git|re:#^refs/tags/curl-(\d+)_(\d+)_(\d+)$#${1}.${2}.${3}#|*
 # bump: libcurl after ./hashupdate Dockerfile LIBCURL $LATEST
 # bump: libcurl link "Changelog" https://curl.se/ch/$LATEST.html
-ARG LIBCURL_VERSION=8.23.0
+ARG LIBCURL_VERSION=8.24.0
 ARG LIBCURL_URL="https://curl.se/download/curl-$LIBCURL_VERSION.tar.xz"
 ARG LIBCURL_FILE="libcurl.$LIBCURL_VERSION.tar.xz"
-ARG LIBCURL_SHA256=8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5
+ARG LIBCURL_SHA256=fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174
 # ffmpeg's libcurl protocol only speaks http and https
 RUN --mount=from=downloader,src=/downloads/$LIBCURL_FILE,dst=/$LIBCURL_FILE \
   tar $TAR_OPTS /$LIBCURL_FILE && \
@@ -1265,6 +1267,8 @@ ARG XAVS2_SHA256=1e6d731cd64cb2a8940a0a3fd24f9c2ac3bb39357d802432a47bc20bad52c6c
 RUN --mount=from=downloader,src=/downloads/$XAVS2_FILE,dst=/$XAVS2_FILE \
   tar $TAR_OPTS /$XAVS2_FILE && \
   cd xavs2-*/build/linux && \
+  # callers only guarantee a 16 byte aligned stack, 32 makes the AVX2 code crash
+  sed -i 's/preferred-stack-boundary=5/preferred-stack-boundary=4/; s/stack_alignment=32/stack_alignment=16/' configure && \
   # new gcc not happy with some of the code
   CFLAGS="$CFLAGS -Wno-incompatible-pointer-types -Wno-unused-function" \
   # the source has assembler for x86 only
