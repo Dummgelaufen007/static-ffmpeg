@@ -442,6 +442,8 @@ RUN \
   curl $CURL_OPTS -o davs2.tar.gz "$DAVS2_URL" && \
   echo "$DAVS2_SHA256  davs2.tar.gz" | sha256sum -c - && \
   tar $TAR_OPTS davs2.tar.gz && cd davs2-*/build/linux && \
+  # callers only guarantee a 16 byte aligned stack, 32 makes the AVX2 code crash
+  sed -i 's/preferred-stack-boundary=5/preferred-stack-boundary=4/; s/stack_alignment=32/stack_alignment=16/' configure && \
   # the source has assembler for x86 only
   ./configure \
     $([ "$(arch)" = x86_64 ] || echo --disable-asm) \
@@ -536,9 +538,9 @@ RUN \
 # bump: mp3lame /MP3LAME_VERSION=([\d.]+)/ svn:http://svn.code.sf.net/p/lame/svn|/^RELEASE__(.*)$/|/_/./|*
 # bump: mp3lame after ./hashupdate Dockerfile MP3LAME $LATEST
 # bump: mp3lame link "ChangeLog" http://svn.code.sf.net/p/lame/svn/trunk/lame/ChangeLog
-ARG MP3LAME_VERSION=4.0
+ARG MP3LAME_VERSION=4.1
 ARG MP3LAME_URL="https://downloads.sourceforge.net/project/lame/lame/$MP3LAME_VERSION/lame-$MP3LAME_VERSION.tar.gz"
-ARG MP3LAME_SHA256=3df5124d5ad3a98312ffd7ba6a9b36230e4f8a3e66d3ce0f425e336c32d216eb
+ARG MP3LAME_SHA256=9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11
 RUN \
   curl $CURL_OPTS -o lame.tar.gz "$MP3LAME_URL" && \
   echo "$MP3LAME_SHA256  lame.tar.gz" | sha256sum -c - && \
@@ -830,9 +832,9 @@ RUN \
 # bump: libcurl /LIBCURL_VERSION=([\d.]+)/ gitrefs:https://github.com/curl/curl.git|re:#^refs/tags/curl-(\d+)_(\d+)_(\d+)$#${1}.${2}.${3}#|*
 # bump: libcurl after ./hashupdate Dockerfile LIBCURL $LATEST
 # bump: libcurl link "Changelog" https://curl.se/ch/$LATEST.html
-ARG LIBCURL_VERSION=8.23.0
+ARG LIBCURL_VERSION=8.24.0
 ARG LIBCURL_URL="https://curl.se/download/curl-$LIBCURL_VERSION.tar.xz"
-ARG LIBCURL_SHA256=8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5
+ARG LIBCURL_SHA256=fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174
 # ffmpeg's libcurl protocol only speaks http and https
 RUN \
   curl $CURL_OPTS -o libcurl.tar.xz "$LIBCURL_URL" && \
@@ -1087,6 +1089,8 @@ RUN \
   curl $CURL_OPTS -o xavs2.tar.gz "$XAVS2_URL" && \
   echo "$XAVS2_SHA256  xavs2.tar.gz" | sha256sum -c - && \
   tar $TAR_OPTS xavs2.tar.gz && cd xavs2-*/build/linux && \
+  # callers only guarantee a 16 byte aligned stack, 32 makes the AVX2 code crash
+  sed -i 's/preferred-stack-boundary=5/preferred-stack-boundary=4/; s/stack_alignment=32/stack_alignment=16/' configure && \
   # new gcc not happy with some of the code
   CFLAGS="$CFLAGS -Wno-incompatible-pointer-types -Wno-unused-function" \
   # the source has assembler for x86 only
