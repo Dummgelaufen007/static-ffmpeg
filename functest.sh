@@ -26,6 +26,8 @@ TELETEXT_SHA256=80121f1503906c620d5c03755ddb6ccde9d47adf710958c018e4a57068aebcf9
 AVS3_SAMPLE=https://raw.githubusercontent.com/xatabhk/avs2-avs3-video-samples/f5e12f4540784fc6b16dd736caca9ffdac44b038/Raw/WindTurbines4_270_ffmepg.avs3
 AVS3_10BIT_SAMPLE=https://raw.githubusercontent.com/xatabhk/avs2-avs3-video-samples/f5e12f4540784fc6b16dd736caca9ffdac44b038/Raw/MarketPlace_480x270_60_10bit_ra_ffmpeg.avs3
 SOFA_SAMPLE=https://raw.githubusercontent.com/hoene/libmysofa/v1.3.5/tests/tester.sofa
+WHISPER_MODEL=https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
+WHISPER_SHA256=921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f
 FONTFILE=$ROOT/usr/share/fonts/dejavu/DejaVuSans.ttf
 
 WORK=$(mktemp -d)
@@ -145,6 +147,11 @@ aribb24_decode() {
     ff -c:s libaribb24 -i arib.ts -map 0:s -c:s ass -f ass ab.ass && grep -q 'ＡＢ' "$WORK/ab.ass"
 }
 
+whisper_transcribe() {
+    echo "$WHISPER_SHA256  $WORK/whisper.bin" | sha256sum -c - || return
+    ff -f lavfi -i sine=frequency=440:sample_rate=48000:duration=3 -af whisper=model=whisper.bin:destination=whisper.txt -f null -
+}
+
 printf '1\n00:00:00,000 --> 00:00:01,000\nlibass\n' >"$WORK/sub.srt"
 printf '1\n00:00:00,000 --> 00:00:01,000\nGr\xfc\xdfe\n' >"$WORK/latin1.srt"
 printf '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="16" fill="red"/></svg>\n' >"$WORK/img.svg"
@@ -165,7 +172,7 @@ printf '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle c
     printf '\x80%.0s' {1..16}
 } >"$WORK/tone.mod"
 mkdir "$WORK/nobd"
-for sample in hrtf.sofa:"$SOFA_SAMPLE" arib.ts:"$ARIB_SAMPLE" ttx.ts:"$TELETEXT_SAMPLE" avs3.avs3:"$AVS3_SAMPLE" avs3_10bit.avs3:"$AVS3_10BIT_SAMPLE"; do
+for sample in hrtf.sofa:"$SOFA_SAMPLE" arib.ts:"$ARIB_SAMPLE" ttx.ts:"$TELETEXT_SAMPLE" avs3.avs3:"$AVS3_SAMPLE" avs3_10bit.avs3:"$AVS3_10BIT_SAMPLE" whisper.bin:"$WHISPER_MODEL"; do
     curl -fsSL -o "$WORK/${sample%%:*}" "${sample#*:}"
 done
 
@@ -234,6 +241,7 @@ check libgme ff -f libgme -i tone.vgm -t 0.1 -f null -
 check libmodplug ff -f libmodplug -i tone.mod -t 1 -f null -
 check libopenmpt ff -f libopenmpt -i tone.mod -t 1 -f null -
 check chromaprint ff "${ASRC[@]}" -f chromaprint chroma.txt
+check whisper whisper_transcribe
 
 check libsoxr ff "${ASRC[@]}" -af aresample=resampler=soxr -ar 44100 -f null -
 check librubberband ff "${ASRC[@]}" -af rubberband=tempo=1.5 -f null -
@@ -268,7 +276,9 @@ check libzmq-zmq-filter ff "${VSRC[@]}" -vf "zmq=b='tcp\://127.0.0.1\:5556'" -f 
 check libzmq-azmq-filter ff "${ASRC[@]}" -af "azmq=b='tcp\://127.0.0.1\:5557'" -f null -
 expect libssh 'Connection failed' fp sftp://127.0.0.1:1/none
 expect librabbitmq 'Error connecting to server' fp amqp://127.0.0.1:1
-expect librtmp 'failed to connect socket' fp rtmp://127.0.0.1:1/app/none
+expect rtmp 'Cannot open connection tcp://' fp rtmp://127.0.0.1:1/app/none
+expect rtmps 'Cannot open connection tls://' fp rtmps://127.0.0.1:1/app/none
+expect rtmpe 'Cannot open connection ffrtmpcrypt://' fp rtmpe://127.0.0.1:1/app/none
 expect libbluray 'bd_open\(\) failed|BluRay disc not detected' fp "bluray:$WORK/nobd"
 expect libdvdread-dvdnav 'Unable to open the (DVD-Video structure|VMG)' fp -f dvdvideo "$WORK/nobd"
 
