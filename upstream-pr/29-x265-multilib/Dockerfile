@@ -1067,10 +1067,8 @@ RUN \
   curl $CURL_OPTS -o x265.tar.gz "$X265_URL" && \
   echo "$X265_SHA256  x265.tar.gz" | sha256sum -c - && \
   tar $TAR_OPTS x265.tar.gz && cd x265_*/build/linux && \
-  sed -i '1i #include <cstdint>' ../../source/dynamicHDR10/json11/json11.cpp && \
   cmake -S ../../source -B . \
     -DENABLE_MULTILIB=ON \
-    # hdr10+ for the 10 and 12 bit builds only, 8 bit has no use for it
     -DMULTILIB_CMAKE_ARGS="-DENABLE_HDR10_PLUS=ON" \
     -DENABLE_SHARED=OFF \
     -DENABLE_CLI=OFF \
