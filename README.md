@@ -4,8 +4,8 @@
 > This is a fork of [wader/static-ffmpeg](https://github.com/wader/static-ffmpeg),
 > developed independently. Changes that fit upstream are sent there as pull requests.
 >
-> - The fork's work lives in `Dockerfile` and its `Dockerfile.*` variants, listed in [naming.md](naming.md).
-> - `Dockerfile` adds [libopenmpt](https://lib.openmpt.org/libopenmpt/) to the libraries listed below.
+> - The fork's work lives in the `Dockerfile.*` variants, listed in [naming.md](naming.md); `Dockerfile` is an unchanged copy of upstream's.
+> - `Dockerfile.0` adds [libopenmpt](https://lib.openmpt.org/libopenmpt/) to the libraries listed below.
 > - Enhancements:
 >   - fixed ARIB caption decoding
 >   - `tune=vmaf` in libaom without a model file
